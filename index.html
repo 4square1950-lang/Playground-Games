@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#14211e">
+  <title>Playground Games — Park Circuit</title>
+  <link rel="stylesheet" href="park.css">
+  <link rel="stylesheet" href="credits-roll.css">
+  <script src="credits-roll.js" defer></script>
+  <script src="park.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <button type="button" class="wordmark" data-go="home"><span aria-hidden="true">◆</span> Playground Games</button>
+    <nav aria-label="Main menu">
+      <button type="button" data-go="home">Home</button>
+      <button type="button" data-go="campaign">Campaign</button><a class="clan-hub-link" data-clan-game="playground" href="http://localhost:4115/" target="_blank" rel="noopener">Clans</a>
+      <button type="button" data-go="profile">Profile</button>
+      <button type="button" data-go="settings">Settings</button>
+      <button type="button" id="parkCreditsButton" data-go="credits" hidden>Credits &amp; credibility</button>
+    </nav>
+  </header>
+  <main>
+    <section data-page="home" aria-label="Main menu">
+      <div class="hero" id="heroViewport">
+        <canvas id="park" tabindex="0" aria-label="Interactive 3D playground"></canvas>
+        <div class="hero-text"><p class="kicker">Playground Games</p><h1>Park Circuit</h1><p>Eight obstacles. Your route. Beat the clock.</p></div>
+        <div class="hero-actions"><button type="button" class="primary" data-mode="single">Single player</button><button type="button" data-mode="local">Local multiplayer</button><button type="button" data-go="campaign">Campaign</button></div>
+      </div>
+      <nav class="home-shortcuts" aria-label="More game modes">
+        <button type="button" data-mode="training"><b>Training</b><span>Practise individual stations</span></button>
+        <button type="button" data-go="guide"><b>Course guide</b><span>Learn the eight events</span></button>
+        <button type="button" data-go="stats"><b>Stats</b><span>Review individual runs</span></button>
+        <button type="button" data-go="standings"><b>Standings</b><span>Compare course times</span></button>
+      </nav>
+    </section>
+
+    <section data-page="setup" aria-label="Play setup" hidden>
+      <header class="course-intro"><div><p class="kicker">Park Circuit</p><h1 id="setupTitle">Single player</h1></div><button type="button" data-go="home">Back</button></header>
+      <form class="record-panel setup-form" id="playSetup">
+        <label>Park <select id="setupPark"></select></label>
+        <label id="guestLabel" hidden>Second player <input id="guestName" maxlength="24" value="Player 2"></label>
+        <p id="setupHelp"></p>
+        <button type="submit" class="primary" id="setupContinue">Enter park</button>
+      </form>
+    </section>
+
+    <section data-page="campaign" aria-label="Park Tour" hidden>
+      <header class="course-intro"><div><p class="kicker">Campaign</p><h1>Park Tour</h1></div><p id="tourProgress" class="course-hint"></p></header>
+      <div class="campaign-layout">
+        <ol class="tour-list" id="tourStops" aria-label="Park Tour route"></ol>
+        <article class="record-panel tour-card">
+          <div class="tour-preview" id="tourViewport" aria-label="3D course preview"></div>
+          <label for="parkVenueAngle">Venue view</label>
+          <select id="parkVenueAngle"><option value="overview">Overview</option><option value="entry">Park entrance</option><option value="course">Play structures</option></select>
+          <p class="kicker" id="tourStopNumber"></p>
+          <h2 id="tourTitle"></h2><p id="tourDesc"></p>
+          <dl class="stat-cards" id="tourDetails"></dl>
+          <button type="button" id="tourEnter" class="primary">Enter park</button>
+        </article>
+      </div>
+    </section>
+
+    <section data-page="play" aria-label="3D park" hidden>
+      <header class="course-intro">
+        <div><p class="kicker" id="courseMode"></p><h1 id="courseTitle">Park Circuit</h1></div>
+        <div class="clock"><span>Course time</span><output id="clock">0:00.00</output></div>
+      </header>
+      <div class="play-layout">
+        <div class="game-wrap" id="playViewport">
+          <div class="course-status" id="courseStatus" role="status">Free roam</div>
+          <div class="canvas-guide" id="webglNotice" hidden>3D couldn’t start. Check that WebGL is available in this browser.</div>
+          <div class="activity-widget" id="activityHud" hidden><span id="activityTitle"></span><div class="activity-track"><i id="activityTarget" hidden></i><i id="activityMeter"></i></div></div>
+          <div class="park-touch" aria-label="Movement controls">
+            <button type="button" data-key="KeyA" aria-label="Move left">←</button><button type="button" data-key="KeyW" aria-label="Move up">↑</button><button type="button" data-key="KeyS" aria-label="Move down">↓</button><button type="button" data-key="KeyD" aria-label="Move right">→</button>
+            <button type="button" data-key="KeyE" aria-label="Use equipment">Use</button><button type="button" data-key="Space" aria-label="Jump">Jump</button>
+          </div>
+        </div>
+        <aside class="run-panel">
+          <div><p class="kicker" id="runnerDisplay">Your circuit</p><h2 id="courseProgress">0 / 8 stations</h2></div>
+          <p id="courseHint" class="course-hint">Explore the park or start a timed run.</p>
+          <ol class="station-list" id="stations" aria-label="Course stations"></ol>
+          <div class="run-actions"><button id="start" type="button" class="primary">Start run</button><button id="abort" type="button" hidden>End run</button><button id="pause" type="button">Pause</button></div>
+          <p class="keys"><kbd>W A S D</kbd> / arrows move · <kbd>E</kbd> use equipment · <kbd>Space</kbd> jump · drag to rotate</p>
+        </aside>
+      </div>
+    </section>
+
+    <section data-page="profile" aria-label="Player profile" hidden>
+      <header class="course-intro"><div><p class="kicker">Player profile</p><h1 id="profileName"></h1></div><button type="button" id="editProfile">Edit profile</button></header>
+      <article class="record-panel profile-card"><span id="profileAvatar" class="profile-avatar"></span><div><p class="kicker" id="profileLevel"></p><p id="profileBio"></p><label id="profileXpLabel" for="profileXp"></label><progress id="profileXp"></progress></div></article>
+      <div class="profile-preview" id="profileViewport" aria-label="3D character preview"></div>
+      <dl id="profileStats" class="stat-cards"></dl>
+      <article class="record-panel"><h2>Trophy case</h2><div class="trophy-grid" id="profileTrophies"></div></article>
+      <article class="record-panel profile-links"><button type="button" data-go="campaign">Campaign</button><button type="button" data-go="stats">Run history</button><button type="button" data-go="standings">Standings</button></article>
+    </section>
+
+    <section data-page="guide" aria-label="Course guide" hidden>
+      <header class="course-intro"><div><p class="kicker">How to play</p><h1>Course guide</h1></div><button type="button" data-go="home">Back</button></header>
+      <p class="course-hint">Complete all eight events in any order. Walk to a numbered marker and use E. Hold or tap as shown in the instruction.</p>
+      <div class="guide-grid" id="guideStations"></div>
+      <div class="profile-links"><button type="button" data-mode="training">Training</button><button type="button" data-go="campaign">Campaign</button></div>
+    </section>
+
+    <section data-page="credits" aria-label="Credits &amp; credibility" hidden>
+      <header class="course-intro"><h1>Credits &amp; credibility</h1><button type="button" data-go="home">Close</button></header>
+      <div id="parkCreditsFilm" class="credits-film">
+            <div data-credits-roll tabindex="0" aria-label="Scrolling credits"></div>
+            <figure><img data-credits-image alt=""><figcaption data-credits-caption></figcaption>
+              <div class="credits-actions"><button type="button" data-credits-pause>Pause</button><button type="button" data-credits-next>Next still</button></div>
+            </figure>
+          </div>
+    </section>
+
+    <section data-page="settings" aria-label="Settings" hidden>
+      <header class="course-intro"><div><p class="kicker">Playground Games</p><h1>Settings</h1></div></header>
+      <article class="record-panel setup-form">
+        <label>Camera <select id="cameraSetting"><option value="follow">Third-person chase</option><option value="wide">Wide overhead</option></select></label>
+        <label>Dynamic shadows <input id="shadowSetting" type="checkbox" checked></label>
+        <button type="button" id="resetSettings">Restore defaults</button>
+      </article>
+    </section>
+
+    <section data-page="stats" aria-label="Player stats" hidden>
+      <header class="course-intro"><div><p class="kicker">Player records</p><h1>Stats</h1></div><label>Runner <select id="statsPlayer"></select></label></header>
+      <dl id="statCards" class="stat-cards"></dl>
+      <article class="record-panel"><h2>Recent runs</h2><div class="table-scroll"><table><thead><tr><th>Date</th><th>Park</th><th>Result</th><th>Stations</th><th>Time</th></tr></thead><tbody id="runHistory"></tbody></table></div></article>
+    </section>
+    <section data-page="standings" aria-label="Course standings" hidden>
+      <header class="course-intro"><div><p class="kicker">Local course leaderboard</p><h1>Standings</h1></div><label>Park <select id="standingsPark"></select></label></header>
+      <article class="record-panel"><h2>Fastest finishers</h2><p>Ranked by best time on the current layout. Earlier runs remain in Stats. Each finish earns 3 points.</p>
+        <div class="table-scroll"><table><thead><tr><th>Rank</th><th>Runner</th><th>Best time</th><th>Finishes</th><th>DNFs</th><th>Points</th></tr></thead><tbody id="rankRows"></tbody></table></div>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="profileEditor" aria-labelledby="editTitle">
+    <form id="profileEditForm"><h2 id="editTitle">Edit profile</h2>
+      <label>Display name <input id="profileEditName" maxlength="24" required></label>
+      <label>Bio <textarea id="profileEditBio" maxlength="240" rows="3"></textarea></label>
+      <label>Jersey colour <input id="profileEditKit" type="color"></label>
+      <footer><button type="button" id="editCancel">Cancel</button><button class="primary">Save changes</button></footer>
+    </form>
+  </dialog>
+  <dialog id="pauseMenu" aria-labelledby="pauseTitle">
+    <div class="dialog-grid"><h2 id="pauseTitle">Paused</h2>
+      <p>WASD or arrow keys move. E uses equipment. Space jumps. Drag the view to rotate.</p>
+      <button type="button" id="resume" class="primary">Resume</button><button type="button" id="leavePark">Leave park</button>
+    </div>
+  </dialog>
+  <dialog id="results" aria-labelledby="resultTitle">
+    <div class="dialog-grid"><p class="kicker" id="resultsMode"></p><h2 id="resultTitle"></h2><p id="resultDetail"></p><p id="resultExtra"></p>
+      <footer><button type="button" id="resultBack">Back</button><button type="button" id="resultNext" class="primary">Try again</button></footer>
+    </div>
+  </dialog>
+</body>
+</html>
