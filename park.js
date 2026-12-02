@@ -33,7 +33,7 @@ const keys = new Set();
 const defaultSettings = { camera:"follow", shadows:true };
 const state = { x:start.x, z:start.z, lift:0, stride:0, time:0, begun:0, running:false,
   stations:new Set(), near:-1, activity:null, view:"home", mode:"single", records:[],
-  profile:{name:"Player 1",bio:"",kit:"#c86652",passes:{},training:[],xp:0},
+  profile:{name:"Player 1",bio:"",kit:"#c86652",passes:{},training:[],xp:0,coins:0,points:0,found:[]},
   inside:true,
   settings:{...defaultSettings}, vy:0, grounded:true, vx:0, vz:0, course:0, markers:equipment, tour:0, local:null, pausedAt:null };
 const savedKey = "playgroundParkCircuit1";
@@ -43,12 +43,19 @@ try {
   if (saved?.profile && typeof saved.profile.name === "string") {
     const profile = saved.profile;
     state.profile = {
-      name: profile.name.slice(0,24) || "Player 1",
-      bio: typeof profile.bio==="string"?profile.bio.slice(0,240):"",
+      name: profile.name.slice(0,64) || "Player 1",
+      handle: typeof profile.handle==="string"?profile.handle.slice(0,64):"",
+      mascot: typeof profile.mascot==="string"?profile.mascot:"",
+      video: typeof profile.video==="string"?profile.video:"",
+      handleChanged: Number(profile.handleChanged)||0,
+      bio: typeof profile.bio==="string"?profile.bio.slice(0,1000):"",
       kit: /^#[0-9a-f]{6}$/i.test(profile.kit)?profile.kit:"#c86652",
       passes: profile.passes && typeof profile.passes==="object" ? profile.passes : {},
       training: Array.isArray(profile.training)?profile.training:[],
       xp: Number.isFinite(profile.xp) ? Math.max(0,profile.xp) : 0,
+      coins: Math.max(0,Number(profile.coins)||0),
+      points: Math.max(0,Number(profile.points)||0),
+      found: Array.isArray(profile.found)?profile.found.filter(id=>typeof id==="string"):[],
     };
   }
   if(Array.isArray(saved?.records))state.records=saved.records.filter((row)=>typeof row.name==="string"&&Number.isFinite(row.time)).map((row)=>({
@@ -57,7 +64,7 @@ try {
   }));
   if(!saved?.profile)state.profile.xp=state.records.filter((row)=>row.playerKey==="profile"&&row.finished).length*100;
   if(saved?.settings){
-    state.settings.camera=saved.settings.camera==="wide"?"wide":"follow";
+    state.settings.camera=["wide","first"].includes(saved.settings.camera)?saved.settings.camera:"follow";
     state.settings.shadows=saved.settings.shadows!==false;
   }
 } catch {}
@@ -72,6 +79,27 @@ function saveRun() {
 const finishedCourse = (course) => Number.isFinite(state.profile.passes[course.id]) && state.profile.passes[course.id] > 0;
 const unlocked = (i) => TOUR_TESTING || i===0 || finishedCourse(courses[i-1]);
 let markers = state.markers;
+const coinLocations=[[19,35],[19,31.6],[19,27],[15.7,27],[22.5,27],[19,24],[18.8,5],[19,1.5]];
+function parkCoins(){
+  return coinLocations.map(([x,z],index)=>({x,z,id:courses[state.course].id+':'+index}));
+}
+function paintWallet(){
+  $("#parkWallet").textContent=state.profile.coins+" coins · "+state.profile.points+" pts";
+}
+function collectParkCoins(){
+  if(state.lift>1.25)return;
+  for(const coin of parkCoins()){
+    if(state.profile.found.includes(coin.id)||Math.hypot(coin.x-state.x,coin.z-state.z)>.90)continue;
+    state.profile.found.push(coin.id);state.profile.coins+=1;state.profile.points+=25;state.profile.xp+=15;
+    paintWallet();saveRun();
+    $("#courseStatus").textContent="+1 coin · +25 points";
+    window.clearTimeout(coinNotice);
+    coinNotice=window.setTimeout(()=>{
+      if(state.view==="play")$("#courseStatus").textContent=state.running?"Run in progress":state.inside?"Free roam":"Outside the park";
+    },1650);
+  }
+}
+let coinNotice;
 function activateCourse(index) {
   const course=courses[index];
   state.course=index;
@@ -319,9 +347,19 @@ function updateStation(dt) {
   }
 }
 
+function talkToParkVisitor(){
+  const guest=stage?.nearbyVisitor(state.x,state.z);
+  if(!guest||$("#parkTalk").open)return false;
+  $("#parkTalkName").textContent=guest.name;
+  $("#parkTalkLine").textContent=guest.line;
+  $("#parkTalk").showModal();keys.clear();return true;
+}
+$("#parkTalkPrompt").addEventListener("click",talkToParkVisitor);
+$("#parkTalk").addEventListener("close",()=>canvas.focus({preventScroll:true}));
 function bindPress(code) {
   if (keys.has(code)) return;
   keys.add(code);
+  if(code==="KeyE"&&state.near<0&&!state.activity&&!state.running&&talkToParkVisitor())return;
   activityKey(code);
 }
 const controlCodes = new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","Escape"]);
@@ -353,9 +391,11 @@ function update(dt, now) {
   state.vz+=((vertical*cosine-horizontal*sine)*scale-state.vz)*ease;
   const movement=stage?.walk(state.x,state.z,state.vx*dt,state.vz*dt,state.lift);
   if(movement){
-    state.x=movement.x;state.z=movement.z;
-    if(movement.hitX)state.vx=0;
-    if(movement.hitZ)state.vz=0;
+    const [nextX,nextZ]=movement;
+    if(nextX===state.x)state.vx=0;
+    if(nextZ===state.z)state.vz=0;
+    state.x=nextX;
+    state.z=nextZ;
   }
   const inside=state.x>0&&state.x<38&&state.z>0&&state.z<30;
   if(inside!==state.inside){
@@ -380,6 +420,10 @@ function update(dt, now) {
     const gap=Math.hypot(state.x-station.entryX,state.z-station.entryZ);
     if (gap < distance) { closest = index; distance = gap; }
   }
+  collectParkCoins();
+  const guest=closest<0&&!state.activity&&!state.running?stage?.nearbyVisitor(state.x,state.z):null;
+  const talk=$("#parkTalkPrompt");talk.hidden=!guest;
+  if(guest)talk.textContent="Talk to "+guest.name+" · E";
   if (closest === state.near) return;
   state.near = closest;
   if (closest >= 0) $("#courseHint").textContent = "Press E at " + markers[closest].name + ". " + markers[closest].hint;
@@ -463,6 +507,11 @@ function statCards(host,entries) {
     term.textContent=label;data.textContent=value;card.append(term,data);host.append(card);
   }
 }
+const profileButton=(name,fn)=>{const button=document.createElement("button");button.type="button";button.textContent=name;button.onclick=fn;return button;};
+const profileLine=value=>{const line=document.createElement("p");line.textContent=value;return line;};
+const parkMascots="🦊 🐼 🐯 🦁 🐸 🐷 🐨 🐰 🐲 🦄 🦉 🐺 🐻 🐧 🦋 🐙 🦕 🐠 🦜 🦩 🐬 🦈 🐢 🦝 🐭 🐱 🐶 🐮 🦅 🐴 🐘 🦔".split(" ");
+let pickedMascot="";
+const parkDirectory=["Emery Park","Mika Desai","Casey Brooks","Riley Tan","Jules Nguyen","Sam Vale","Avery Singh","Drew Soto"];
 function showProfile() {
   const profile=state.profile;
   const xp=profile.xp;
@@ -471,13 +520,31 @@ function showProfile() {
   const ranks=aggregates().find(({key})=>key==="profile");
   const passed=courses.filter(finishedCourse).length;
   $("#profileName").textContent=profile.name;
-  $("#profileAvatar").textContent=profile.name.trim().split(/\s+/).slice(0,2).map((word)=>word[0]?.toUpperCase()).join("");
-  $("#profileAvatar").style.backgroundColor=profile.kit;
+  $("#profileAvatar").textContent=profile.mascot||profile.name.trim().split(/\s+/).slice(0,2).map((word)=>word[0]?.toUpperCase()).join("");
+  $("#profileAvatar").parentElement.style.backgroundColor=profile.kit;
+  const handle=$("#profileHandle");handle.replaceChildren();
+  if(profile.handle)handle.textContent="@"+profile.handle;
+  if(profile.video){const link=document.createElement("a");link.href=profile.video;link.rel="noopener noreferrer";link.target="_blank";link.textContent="YouTube channel";handle.append(" ",link);}
+  $("#parkProfileSocial").replaceChildren(SportProfileSocial.create("playground",parkDirectory,profile.name));
+  const tabs=$("#parkProfileTabs"), detail=$("#parkProfileDetail"), stats=$("#parkProfileStats");
+  const panels={
+    Stats:()=>[],
+    Items:()=>[profileLine("Completed equipment drills"),...profile.training.map(type=>profileLine(equipment.find(item=>item.type===type)?.name||type))],
+    Campaign:()=>[profileLine(passed+" / "+courses.length+" parks qualified"),profileButton("Open Park Tour",()=>go("campaign"))],
+    Recordings:()=>parkStills.length?parkStills.map(({src,caption},index)=>{
+      const link=document.createElement("a");link.href=src;link.download="park-"+(index+1)+".jpg";link.textContent=caption||"Download course photo "+(index+1);return link;
+    }):[profileLine("No course photos saved. Finish a course to capture one.")],
+  };
+  tabs.replaceChildren(...Object.entries(panels).map(([label,render])=>profileButton(label,()=>{
+    for(const tab of tabs.children)tab.setAttribute("aria-pressed",String(tab.textContent===label));
+    stats.hidden=label!=="Stats";detail.hidden=label==="Stats";detail.replaceChildren(...render());
+  })));
+  tabs.firstElementChild.click();
   $("#profileBio").textContent=profile.bio;
-  $("#profileLevel").textContent="Level "+level;
-  $("#profileXpLabel").textContent=current+" / "+targetXP+" XP";
+
+  $("#profileXpLabel").textContent="Level "+level+" · "+current+" / "+targetXP+" XP";
   $("#profileXp").value=current;$("#profileXp").max=targetXP;
-  statCards($("#profileStats"),[["Runs",(ranks?.wins??0)+(ranks?.losses??0)],["Finishes",ranks?.wins??0],["Tour stops",passed+" / "+courses.length],["Training",profile.training.length+" / "+equipment.length],["Total XP",xp]]);
+  statCards($("#profileStats"),[["Runs",(ranks?.wins??0)+(ranks?.losses??0)],["Finishes",ranks?.wins??0],["Tour stops",passed+" / "+courses.length],["Training",profile.training.length+" / "+equipment.length],["Coins",profile.coins],["Exploration points",profile.points],["Total XP",xp]]);
   const trophies=$("#profileTrophies");trophies.replaceChildren();
   for(const [name,earned,condition] of [
     ["First Finish",Boolean(ranks?.wins),"Finish a time trial"],
@@ -518,6 +585,7 @@ function go(page) {
   if(page==='credits' && !courses.every(finishedCourse)) return;
   $("#parkCreditsFilm").creditsCleanup?.();
   state.view=page;keys.clear();
+  document.body.classList.toggle("park-in-play",page==="play");
   window.scrollTo(0,0);
   for(const section of document.querySelectorAll("[data-page]"))section.hidden=section.dataset.page!==page;
   if(page==="home"){
@@ -525,7 +593,7 @@ function go(page) {
     resetRunner();
     if(state.course!==0)activateCourse(0);
   }
-  if(page==="play")$("#playViewport").prepend(canvas);
+  if(page==="play"){$("#playViewport").prepend(canvas);paintWallet();}
   if(page==="profile"){
     resetRunner();$("#profileViewport").prepend(canvas);showProfile();
   }
@@ -552,6 +620,8 @@ function openPark(index,mode) {
   $("#courseHint").textContent=mode==="training"?"Walk up to any numbered station and press E to practise.":"Explore the park, then start a run when ready.";
   $("#start").hidden=mode==="training";$("#abort").hidden=true;
   stage.faceGate();
+  stage.setCoins(parkCoins());
+  $("#parkTalkPrompt").hidden=true;
   if(mode==="campaign"){state.x=19;state.z=36.7;state.inside=false;$("#courseStatus").textContent="Outside the park";$("#courseHint").textContent="Walk straight through the open gate to enter the park.";}
   $("#start").disabled=!state.inside;
   go("play");
@@ -616,16 +686,47 @@ $("#tourEnter").addEventListener("click",()=>{
   state.local=null;openPark(state.tour,"campaign");
 });
 $("#editProfile").addEventListener("click",()=>{
+  pickedMascot=state.profile.mascot||"";
+  const options=$("#parkMascots");
+  options.replaceChildren(...parkMascots.map((mascot,index)=>{
+    const option=profileButton(mascot,()=>{
+      pickedMascot=mascot;
+      for(const button of options.children)button.setAttribute("aria-pressed",String(button===option));
+    });
+    option.setAttribute("aria-label","Mascot "+(index+1));
+    option.setAttribute("aria-pressed",String(mascot===pickedMascot));return option;
+  }));
+  $("#parkHandle").value=state.profile.handle||"";
+  $("#parkYouTube").value=state.profile.video||"";
+  $("#parkIdentityStatus").textContent="";
   $("#profileEditName").value=state.profile.name;$("#profileEditBio").value=state.profile.bio;
-  $("#profileEditKit").value=state.profile.kit;$("#profileEditor").showModal();
+  $("#profileEditor").showModal();
 });
 $("#editCancel").addEventListener("click",()=>$("#profileEditor").close());
 $("#profileEditForm").addEventListener("submit",(event)=>{
   event.preventDefault();
   const name=$("#profileEditName").value.trim();
   if(!name)return;
-  state.profile.name=name;state.profile.bio=$("#profileEditBio").value.trim();state.profile.kit=$("#profileEditKit").value;
+  const handle=$("#parkHandle").value.trim(), video=$("#parkYouTube").value.trim(), status=$("#parkIdentityStatus");
+  const previous=state.profile.handle||"";
+  if(handle!==previous&&Date.now()-(state.profile.handleChanged||0)<604800000){status.textContent="You can change your username once every seven days.";return;}
+  if(video){try{const url=new URL(video);if(url.protocol!=="https:"||!["youtube.com","www.youtube.com"].includes(url.hostname)||!["/@","/channel/"].some(prefix=>url.pathname.startsWith(prefix)))throw Error();}catch{status.textContent="Enter an HTTPS YouTube channel link.";return;}}
+  if(handle!==previous)state.profile.handleChanged=Date.now();
+  state.profile.handle=handle;state.profile.video=video;state.profile.mascot=pickedMascot;
+  state.profile.name=name;state.profile.bio=$("#profileEditBio").value.trim();
   saveRun();$("#profileEditor").close();showProfile();
+});
+const parkStudio=$("#parkStudio");
+$("#openParkStudio").addEventListener("click",()=>{
+  parkStudio.returnValue="cancel";
+  $("#parkStudioColor").value=state.profile.kit;
+  state.studioColor=state.profile.kit;
+  parkStudio.showModal();
+});
+$("#parkStudioColor").addEventListener("input",event=>{state.studioColor=event.target.value;});
+parkStudio.addEventListener("close",()=>{
+  if(parkStudio.returnValue==="save"){state.profile.kit=$("#parkStudioColor").value;saveRun();showProfile();}
+  delete state.studioColor;
 });
 $("#cameraSetting").addEventListener("change",()=>{state.settings.camera=$("#cameraSetting").value;saveRun();});
 $("#shadowSetting").addEventListener("change",()=>{state.settings.shadows=$("#shadowSetting").checked;saveRun();});

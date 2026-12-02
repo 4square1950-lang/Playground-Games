@@ -95,3 +95,23 @@ button:disabled{opacity:.57;cursor:default}
   color:inherit;background:#253a40;text-decoration:none;font:inherit;
 }
 .clan-hub-link:hover,.clan-hub-link:focus-visible { border-color:currentColor; }
+
+.profile-avatar{position:relative}.profile-avatar #editProfile{position:absolute;right:-.34rem;bottom:-.15rem;border-radius:50%;transform:rotate(-90deg);padding:.35rem}
+#parkMascots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.25rem}#parkMascots button{padding:.35rem}#parkProfileDetail{padding:1rem}#parkProfileDetail a{display:block;margin:.45rem 0}
+
+.profile-nav{display:flex;justify-content:space-between;margin-bottom:.6rem}
+.profile-nav button{width:2.3rem;height:2.3rem;padding:0;background:#a63230;border-color:#dc7770;color:#fff;display:grid;place-items:center}.profile-nav button:last-child{border-radius:50%}
+.profile-avatar #editProfile{width:1.5rem;height:1.5rem;min-width:0;min-height:0;font-size:.7rem;padding:0;display:grid;place-items:center}
+.park-in-play{overflow:hidden}.park-in-play .masthead{display:none}
+[data-page=play]:not([hidden]){position:fixed;inset:0;width:100vw;height:100dvh;z-index:5;overflow:hidden;background:#152721}
+[data-page=play] .play-layout,[data-page=play] .play-layout .game-wrap{position:absolute;inset:0;display:block;height:100%;margin:0;border:0;border-radius:0}
+[data-page=play] #park{height:100%;width:100%}
+[data-page=play] .course-intro{position:absolute;z-index:2;inset:.8rem .9rem auto;pointer-events:none;align-items:start;color:#fff;text-shadow:0 2px 10px #101a14}
+[data-page=play] .course-intro h1{margin:0;font-size:clamp(1rem,3vw,1.8rem)}
+#parkWallet{display:block;font-size:.74rem;padding:.28rem .4rem;border-radius:.35rem;background:#162820d9;color:#fbe1a4}
+[data-page=play] .run-panel{position:absolute;z-index:2;right:.8rem;bottom:.8rem;width:clamp(13rem,25vw,17rem);max-height:58%;overflow:auto;padding:.65rem;gap:.38rem;background:#152a20d9}
+[data-page=play] .run-panel h2{margin:.1rem 0;font-size:.9rem}.park-stations summary{cursor:pointer;font-size:.78rem}.park-stations .station-list{margin:.25rem 0;grid-template-columns:1fr}
+[data-page=play] .run-panel .keys{display:none}
+[data-page=play] .course-status{top:auto;bottom:1rem;left:.8rem;right:auto;max-width:45%}
+@media(pointer:coarse){[data-page=play] .run-panel{bottom:3.8rem}[data-page=play] .course-status{bottom:3.9rem}}
+@media(max-width:540px){[data-page=play] .run-panel{width:min(11.2rem,51vw)}[data-page=play] .run-panel .course-hint{font-size:.72rem}}

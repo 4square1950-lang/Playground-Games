@@ -68,6 +68,7 @@ export function createParkRenderer(canvas) {
   sun.shadow.bias = -.0003;
   scene.add(sun, sun.target);
 
+  let gates=[],lastGateFrame=0, coins=[];
   let world = new THREE.Group(), stops = [], width = 0, height = 0, zoom = 11, azimuth = .68;
   const materials = new Map(), geometry = new Map();
   let blockers = [], foliage = [], visitors = [];
@@ -277,7 +278,7 @@ export function createParkRenderer(canvas) {
       if(item.isMesh && ![...materials.values()].includes(item.material)) item.material.dispose();
     });
     world = new THREE.Group();
-    blockers = [];foliage = [];visitors = [];
+    blockers = [];foliage = [];visitors = [];gates=[];coins=[];lastGateFrame=0;
     scene.add(world);
     scene.background=new THREE.Color(course.sky);
     scene.fog=new THREE.FogExp2(course.sky,.014);
@@ -297,6 +298,7 @@ export function createParkRenderer(canvas) {
       collider((x1+x2)/2,(z1+z2)/2,Math.abs(x2-x1)/2+.06,Math.abs(z2-z1)/2+.06,1.20);
     };
     for(const z of [0,30]){
+      gates.push(SportVenueDoors.create(THREE,world,{x:19,z,width:4.68,height:1.18,direction:z===0?-1:1,gate:true}));
       for(const [a,b] of [[0,16.65],[21.35,38]]){
         rail(a,z,b,z);
         for(let x=a;x<b;x+=3.35)post(x,z);
@@ -401,8 +403,13 @@ export function createParkRenderer(canvas) {
       const [x,z]=route[0];avatar.person.position.set(x,0,z);
       avatar.person.scale.setScalar(.84+i*.045);
       world.add(avatar.person);
-      return {...avatar,route,at:1,step:i,speed:2+(i%3)*.22,wait:i*.38};
+      return {...avatar,name:["Emery Park","Mika Desai","Casey Brooks","Riley Tan","Jules Nguyen","Sam Vale"][i%6],route,at:1,step:i,speed:2+(i%3)*.22,wait:i*.38};
     });
+    const guide=makePerson(mat('#52664c'),'#a96e50','#342720');
+    guide.person.position.set(21.2,0,36.7);
+    guide.person.rotation.y=-Math.PI/2;
+    world.add(guide.person);
+    visitors.push({...guide,name:"Sam Vale",line:"Welcome! Try collecting the gold coins on your way through the gate. Start a timed run when you are ready."});
   }
   function visitorFootprints(exclude){
     return visitors.filter((guest)=>guest!==exclude).map(({person})=>({
@@ -412,6 +419,7 @@ export function createParkRenderer(canvas) {
   function tickVisitors(dt,state){
     const occupied={x:state.x,z:state.z,rx:.23,rz:.23,base:state.lift,top:state.lift+1.70};
     for(const guest of visitors){
+      if(!guest.route)continue;
       const p=guest.person.position,[x,z]=guest.route[guest.at];
       const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);
       let motion=0;
@@ -435,14 +443,32 @@ export function createParkRenderer(canvas) {
       }
     }
   }
+  function setCoins(spots){
+    for(const coin of coins){world.remove(coin.mesh);coin.mesh.geometry.dispose();}
+    const gold=mat('#edbf59');
+    coins=spots.map(({x,z,id})=>{
+      const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.065,24),gold);
+      mesh.rotation.z=Math.PI/2;mesh.position.set(x,.70,z);world.add(mesh);
+      return {id,mesh};
+    });
+  }
   function show(state, mode, now) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     if(w!==width||h!==height){
       width=w;height=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
     }
+    for(const [index,coin] of coins.entries()){
+      coin.mesh.visible=mode==='play'&&!state.profile.found.includes(coin.id);
+      coin.mesh.rotation.y=now*.0028+index*.5;
+      coin.mesh.position.y=.68+Math.sin(now*.003+index)*.09;
+    }
     renderer.shadowMap.enabled=state.settings.shadows;
-    kit.color.set(state.profile.kit);
+    kit.color.set(state.studioColor??state.profile.kit);
+    runner.visible=mode!=='play'||state.settings.camera!=='first';
+    const gateDelta=lastGateFrame?Math.min(.07,(now-lastGateFrame)/1000):0;
+    lastGateFrame=now;
+    if(mode!=='profile') for(const gate of gates)gate.update([{x:state.x,z:state.z,y:state.lift}],gateDelta);
     runner.position.set(state.x,state.lift,state.z);
     const walking=Math.min(1,Math.hypot(state.vx,state.vz)*.25);
     if(walking>.08)runner.rotation.y=Math.atan2(state.vx,state.vz);
@@ -490,6 +516,10 @@ export function createParkRenderer(canvas) {
       target.set(19,.8,15);
       pose.set(19+Math.sin(angle)*28,18,15+Math.cos(angle)*28);
       camera.position.copy(pose); camera.lookAt(target);
+    }else if(mode==='play'&&state.settings.camera==='first'){
+      camera.position.set(state.x,state.lift+1.58,state.z);
+      target.set(state.x-Math.sin(azimuth)*6,state.lift+1.48,state.z-Math.cos(azimuth)*6);
+      camera.lookAt(target);
     }else{
       const overview=state.settings.camera==='wide';
       target.set(state.x,overview?.5:1.15,state.z);
@@ -518,6 +548,20 @@ export function createParkRenderer(canvas) {
     }
     renderer.render(scene,camera);
   }
-  const walk=(x,z,dx,dz,y)=>walkPark([...blockers,...visitorFootprints()],x,z,dx,dz,y);
-  return {build,show,walk,tickVisitors,vertical:(x,z,y,next)=>parkVertical(blockers,x,z,y,next),angle:()=>azimuth,faceGate:()=>{azimuth=0;},orbit:dx=>{azimuth-=dx*.008;},zoom:dy=>{zoom=THREE.MathUtils.clamp(zoom+dy*.01,6,16);}};
+  const walk=(x,z,dx,dz,y)=>{
+    const {x:nx,z:nz}=walkPark([...blockers,...visitorFootprints()],x,z,dx,dz,y);
+    if(y>1.28)return [nx,nz];
+    const blocked=(x,z)=>gates.some(gate=>gate.blocks(x,z,.29));
+    const nextX=blocked(nx,z)?x:nx;
+    return [nextX,blocked(nextX,nz)?z:nz];
+  };
+  function nearbyVisitor(x,z){
+    let nearest, range=2.6;
+    for(const guest of visitors){
+      const distance=Math.hypot(guest.person.position.x-x,guest.person.position.z-z);
+      if(distance<range){nearest=guest;range=distance;}
+    }
+    return nearest?{name:nearest.name,line:nearest.line??"You can take the stations in any order. Follow the paths between them to find a quick route."}:null;
+  }
+  return {build,show,walk,tickVisitors,nearbyVisitor,setCoins,vertical:(x,z,y,next)=>parkVertical(blockers,x,z,y,next),angle:()=>azimuth,faceGate:()=>{azimuth=0;},orbit:dx=>{azimuth-=dx*.008;},zoom:dy=>{zoom=THREE.MathUtils.clamp(zoom+dy*.01,6,16);}};
 }

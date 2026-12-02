@@ -5,9 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#14211e">
   <title>Playground Games — Park Circuit</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
   <link rel="stylesheet" href="park.css">
   <link rel="stylesheet" href="credits-roll.css">
   <script src="credits-roll.js" defer></script>
+  <script src="venue-doors.js"></script>
+  <link rel="stylesheet" href="profile-social.css">
+  <script src="profile-social.js"></script>
   <script src="park.js" type="module"></script>
 </head>
 <body>
@@ -65,7 +69,7 @@
     <section data-page="play" aria-label="3D park" hidden>
       <header class="course-intro">
         <div><p class="kicker" id="courseMode"></p><h1 id="courseTitle">Park Circuit</h1></div>
-        <div class="clock"><span>Course time</span><output id="clock">0:00.00</output></div>
+        <div class="clock"><span>Course time</span><output id="clock">0:00.00</output><output id="parkWallet" aria-label="Coins and exploration points"></output></div>
       </header>
       <div class="play-layout">
         <div class="game-wrap" id="playViewport">
@@ -80,7 +84,8 @@
         <aside class="run-panel">
           <div><p class="kicker" id="runnerDisplay">Your circuit</p><h2 id="courseProgress">0 / 8 stations</h2></div>
           <p id="courseHint" class="course-hint">Explore the park or start a timed run.</p>
-          <ol class="station-list" id="stations" aria-label="Course stations"></ol>
+          <details class="park-stations"><summary>Course stations</summary><ol class="station-list" id="stations" aria-label="Course stations"></ol></details>
+          <button id="parkTalkPrompt" type="button" hidden></button>
           <div class="run-actions"><button id="start" type="button" class="primary">Start run</button><button id="abort" type="button" hidden>End run</button><button id="pause" type="button">Pause</button></div>
           <p class="keys"><kbd>W A S D</kbd> / arrows move · <kbd>E</kbd> use equipment · <kbd>Space</kbd> jump · drag to rotate</p>
         </aside>
@@ -88,12 +93,18 @@
     </section>
 
     <section data-page="profile" aria-label="Player profile" hidden>
-      <header class="course-intro"><div><p class="kicker">Player profile</p><h1 id="profileName"></h1></div><button type="button" id="editProfile">Edit profile</button></header>
-      <article class="record-panel profile-card"><span id="profileAvatar" class="profile-avatar"></span><div><p class="kicker" id="profileLevel"></p><p id="profileBio"></p><label id="profileXpLabel" for="profileXp"></label><progress id="profileXp"></progress></div></article>
+      <nav class="profile-nav" aria-label="Profile navigation"><button data-go="home" aria-label="Back">←</button><button data-go="home" aria-label="Close profile">×</button></nav>
+      <header class="course-intro"><div><h1 id="profileName"></h1><small id="profileHandle"></small></div></header>
+      <article class="record-panel profile-card"><span class="profile-avatar"><span id="profileAvatar"></span><button type="button" id="editProfile" aria-label="Edit profile">✎</button></span><div><p id="profileBio"></p></div></article>
+      <div id="parkProfileSocial"></div>
       <div class="profile-preview" id="profileViewport" aria-label="3D character preview"></div>
+      <div class="profile-links"><button id="openParkStudio" type="button">Open Character Studio</button></div>
+      <nav id="parkProfileTabs" class="profile-links" aria-label="Profile sections"></nav>
+      <div id="parkProfileDetail"></div>
+      <div id="parkProfileStats">
       <dl id="profileStats" class="stat-cards"></dl>
       <article class="record-panel"><h2>Trophy case</h2><div class="trophy-grid" id="profileTrophies"></div></article>
-      <article class="record-panel profile-links"><button type="button" data-go="campaign">Campaign</button><button type="button" data-go="stats">Run history</button><button type="button" data-go="standings">Standings</button></article>
+            </div><footer class="record-panel"><label id="profileXpLabel" for="profileXp"></label><progress id="profileXp"></progress></footer>
     </section>
 
     <section data-page="guide" aria-label="Course guide" hidden>
@@ -116,7 +127,7 @@
     <section data-page="settings" aria-label="Settings" hidden>
       <header class="course-intro"><div><p class="kicker">Playground Games</p><h1>Settings</h1></div></header>
       <article class="record-panel setup-form">
-        <label>Camera <select id="cameraSetting"><option value="follow">Third-person chase</option><option value="wide">Wide overhead</option></select></label>
+        <label>Camera <select id="cameraSetting"><option value="follow">Third-person chase</option><option value="wide">Wide overhead</option><option value="first">First person</option></select></label>
         <label>Dynamic shadows <input id="shadowSetting" type="checkbox" checked></label>
         <button type="button" id="resetSettings">Restore defaults</button>
       </article>
@@ -137,12 +148,21 @@
 
   <dialog id="profileEditor" aria-labelledby="editTitle">
     <form id="profileEditForm"><h2 id="editTitle">Edit profile</h2>
-      <label>Display name <input id="profileEditName" maxlength="24" required></label>
-      <label>Bio <textarea id="profileEditBio" maxlength="240" rows="3"></textarea></label>
-      <label>Jersey colour <input id="profileEditKit" type="color"></label>
+      <fieldset><legend>Profile mascot</legend><div id="parkMascots"></div></fieldset>
+      <label>Username <small>Change once every seven days</small><input id="parkHandle" maxlength="64" pattern="[A-Za-z0-9_]+"></label>
+      <label>Display name <input id="profileEditName" maxlength="64" required></label>
+      <label>Bio <textarea id="profileEditBio" maxlength="1000" rows="4"></textarea></label>
+      <label>YouTube channel <input id="parkYouTube" type="url" maxlength="256"></label>
+      <p id="parkIdentityStatus" role="status"></p>
       <footer><button type="button" id="editCancel">Cancel</button><button class="primary">Save changes</button></footer>
     </form>
   </dialog>
+  <dialog id="parkStudio" class="sport-editor"><form method="dialog">
+    <h2>Character Studio</h2>
+    <label>Jersey colour <input id="parkStudioColor" type="color"></label>
+    <footer><button value="cancel">Cancel</button><button value="save" class="primary">Save outfit</button></footer>
+  </form></dialog>
+  <dialog id="parkTalk"><form method="dialog"><h2 id="parkTalkName"></h2><p id="parkTalkLine"></p><button>Close</button></form></dialog>
   <dialog id="pauseMenu" aria-labelledby="pauseTitle">
     <div class="dialog-grid"><h2 id="pauseTitle">Paused</h2>
       <p>WASD or arrow keys move. E uses equipment. Space jumps. Drag the view to rotate.</p>
